@@ -1,0 +1,26 @@
+---
+title: "ST 558 Final Project Modeling File"
+author: "Cody Ashby"
+format: html
+editor: visual
+---
+
+# Reading In and Cleaning Data
+
+Recall that the data set we worked with on the previous project was a synthetically generated data set based on various metrics collected from 12,000 hypothetical YouTube videos. We'll read it in below:
+
+```{r}
+viral_videos = read.csv("C:/Users/cashb/OneDrive/Documents/ST-558-Final-Project/viral_videos.csv",header=TRUE)
+```
+
+Our ultimate goal is to use a tree-based model to find the predictors that are important in determining the number of views a video will get. Before going forward with this process, we'll need to make some modifications to the data using methods from `tidyverse` and `tidymodels`.
+
+```{r}
+library(tidyverse)
+library(tidymodels)
+library(GGally)
+
+# The video_id variable will take on a new role which won't be used in making our model
+# step_dummy() will be used for thumbnail and viral variables
+# step_num2factor() for upload_hour and maybe step_string2factor() for upload_day and category?
+```
