@@ -59,8 +59,112 @@ numeric_recipe <- recipe(log_views~num_preds,data=viral_videos) |>
   step_log(subscriber_count,likes,comments,shares) |>
   step_sqrt(duration_sec,description_length,tags_count)
 
-all_recipe <- recipe(log_views~.,data=viral_videos) |>
+complete_recipe <- recipe(log_views~.,data=viral_videos) |>
   update_role(video_id,new_role="ID") |>
   step_log(subscriber_count,likes,comments,shares) |>
   step_sqrt(duration_sec,description_length,tags_count)
+
+# Making engines for each model.
+
+reg_tree <- decision_tree(tree_depth = tune(),
+                          min_n = 30,
+                          cost_complexity = tune()) |>
+  set_engine("rpart") |>
+  set_mode("regression")
+
+random_forest <- rand_forest(mtry = tune(),
+                             min_n = 10) |>
+  set_engine("ranger") |>
+  set_mode("regression")
+```
+
+```{r}
+# Establishing workflows for each model
+
+numeric_reg_tree <- workflow() |>
+  add_recipe(numeric_recipe) |>
+  add_model(reg_tree)
+
+complete_reg_tree <- workflow() |>
+  add_recipe(complete_recipe) |>
+  add_model(reg_tree)
+
+numeric_random_forest <- workflow() |>
+  add_recipe(numeric_recipe) |>
+  add_model(random_forest)
+
+complete_random_forest <- workflow() |>
+  add_recipe(complete_recipe) |>
+  add_model(random_forest)
+```
+
+```{r}
+# Fitting two regression trees: one with just numeric predictors, and one with all predictors
+# Also defining grids for each where necessary
+
+tree_grid <- grid_regular(cost_complexity(),
+                          tree_depth(),
+                          levels = c(10,10))
+
+fitted_num_reg_tree <- numeric_reg_tree |>
+  tune_grid(resamples = viral_folds,
+            grid = tree_grid,
+            metrics = metric_set(rmse,rsq))
+
+fitted_complete_reg_tree <- complete_reg_tree |>
+  tune_grid(resamples = viral_folds,
+            grid = tree_grid,
+            metrics = metric_set(rmse,rsq))
+
+fitted_num_random_forest <- numeric_random_forest |>
+  tune_grid(resamples = viral_folds,
+            grid = 5,
+            metrics = metric_set(rmse,rsq))
+
+fitted_complete_random_forest <- complete_random_forest |>
+  tune_grid(resamples = viral_folds,
+            grid = 5,
+            metrics = metric_set(rmse,rsq))
+```
+
+```{r}
+#Collection of RMSEs for each model; the lowest RMSE for each type of tree-based model will go head-to-head using the entire training set and compared using the testing set to determine which one "wins". The overall winning model will then be fitted using the entire data set.
+
+num_reg_tree_RMSEs <- fitted_num_reg_tree |>
+  collect_metrics() |>
+  filter(.metric == "rmse") |>
+  arrange(mean)
+
+complete_reg_tree_RMSEs <- fitted_complete_reg_tree |>
+  collect_metrics() |>
+  filter(.metric == "rmse") |>
+  arrange(mean)
+
+num_random_forest_RMSEs <- fitted_num_random_forest |>
+  collect_metrics() |>
+  filter(.metric == "rmse") |>
+  arrange(mean)
+
+complete_random_forest_RMSEs <- fitted_complete_random_forest |>
+  collect_metrics() |>
+  filter(.metric == "rmse") |>
+  arrange(mean)
+
+# Alternatively, we could use select_best() to get our parameters associated with the lowest RMSE for each model.
+
+best_num_reg_tree_params <- select_best(fitted_num_reg_tree, metric = "rmse")
+
+best_complete_reg_tree_params <- select_best(fitted_complete_reg_tree, metric = "rmse")
+
+best_num_random_forest_params <- select_best(fitted_num_random_forest, metric = "rmse")
+
+best_complete_random_forest_params <- select_best(fitted_complete_random_forest, metric = "rmse")
+```
+
+```{r}
+# Create final workflows for regression tree and random forest based on either the numeric predictors or all the predictors, depending on which had the lower RMSE via finalize_workflow()
+
+# Also fit on entire training set using corresponding parameters via last_fit()
+
+# Lastly, do a fit on the "winning" model using the entire data set using fit() and tidy() the results
 ```
