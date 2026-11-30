@@ -25,8 +25,8 @@ library(ranger)
 viral_videos <- viral_videos |>
   mutate(log_views = log(views),
          upload_day = factor(upload_day,levels=c("Mon","Tue","Wed","Thu","Fri","Sat","Sun")),
-         upload_hour = factor(upload_hour,levels=C(0:23),labels=c(rep("Overnight",6),rep("Morning",6),
-                                                                  rep("Afternoon",6),rep("Evening",6))),
+         upload_hour = factor(upload_hour,levels=C(0:23),
+                              labels=c(rep("Overnight",6),rep("Morning",6),rep("Afternoon",6),rep("Evening",6))),
          viral = as.factor(viral),
          thumbnail_face = as.factor(thumbnail_face),
          category = as.factor(category)) |>
@@ -43,6 +43,24 @@ viral_folds = vfold_cv(viral_train,5)
 # The video_id variable will take on a new role which won't be used in making our model
 # Considering fitting two different models for each regression tree and random forest:
 # one with just the numeric variables and one with all variables
+# A log transformation may also be applied to a handful of numeric variables; namely, subscriber_count, likes, comments, and shares. A possible square-root transformation may be applied to duration_sec, description_length, and tags_count. The only numeric variable that does not need a transformation is the title_length.
 
 # Explanations for the purpose of regression trees and random forests will be included.
+```
+
+```{r}
+#Creating "recipes" for each model; one with just numeric predictors and another with all predictors
+# Notice that standardizing the predictors is not necessary since we're fitting tree-based models.
+
+num_preds = duration_sec+title_length+tags_count+description_length+subscriber_count+likes+comments+shares
+
+numeric_recipe <- recipe(log_views~num_preds,data=viral_videos) |>
+  update_role(video_id,new_role="ID") |>
+  step_log(subscriber_count,likes,comments,shares) |>
+  step_sqrt(duration_sec,description_length,tags_count)
+
+all_recipe <- recipe(log_views~.,data=viral_videos) |>
+  update_role(video_id,new_role="ID") |>
+  step_log(subscriber_count,likes,comments,shares) |>
+  step_sqrt(duration_sec,description_length,tags_count)
 ```
