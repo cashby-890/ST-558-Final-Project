@@ -1,0 +1,2 @@
+# In this file, we'll define an API that produces predictions based on the best fitted model from the Quarto document.
+# Two endpoints: a pred endpoint that takes in any predictors used in the best model with default values (the mean) and an info endpoint with no inputs, but displays name and link to render github page.
