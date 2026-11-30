@@ -13,14 +13,36 @@ Recall that the data set we worked with on the previous project was a synthetica
 viral_videos = read.csv("C:/Users/cashb/OneDrive/Documents/ST-558-Final-Project/viral_videos.csv",header=TRUE)
 ```
 
-Our ultimate goal is to use a tree-based model to find the predictors that are important in determining the number of views a video will get. Before going forward with this process, we'll need to make some modifications to the data using methods from `tidyverse` and `tidymodels`.
+Our ultimate goal is to use a tree-based model to find the predictors that are important in determining the number of views a video will get. Before going forward with this process, we'll need to make some modifications to the data using methods from `tidyverse` and `tidymodels`, including, but not limited to, a log transformation of the response variable.
 
 ```{r}
 library(tidyverse)
 library(tidymodels)
 library(GGally)
+library(rpart)
+library(ranger)
+
+viral_videos <- viral_videos |>
+  mutate(log_views = log(views),
+         upload_day = factor(upload_day,levels=c("Mon","Tue","Wed","Thu","Fri","Sat","Sun")),
+         upload_hour = factor(upload_hour,levels=C(0:23),labels=c(rep("Overnight",6),rep("Morning",6),
+                                                                  rep("Afternoon",6),rep("Evening",6))),
+         viral = as.factor(viral),
+         thumbnail_face = as.factor(thumbnail_face),
+         category = as.factor(category)) |>
+  select(-views)
+
+viral_split = initial_split(viral_videos,prop=0.7)
+viral_train = training(viral_split)
+viral_test = testing(viral_split)
+viral_folds = vfold_cv(viral_train,5)
+
+# RMSE will be used as our metric to determine the best model
+# Unfortunately, stratified sampling will not be used in these splits since only one column can be specified in the initial_split() function
 
 # The video_id variable will take on a new role which won't be used in making our model
-# step_dummy() will be used for thumbnail and viral variables
-# step_num2factor() for upload_hour and maybe step_string2factor() for upload_day and category?
+# Considering fitting two different models for each regression tree and random forest:
+# one with just the numeric variables and one with all variables
+
+# Explanations for the purpose of regression trees and random forests will be included.
 ```
