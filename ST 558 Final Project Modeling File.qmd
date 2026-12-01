@@ -18,7 +18,6 @@ Our ultimate goal is to use a tree-based model to find the predictors that are i
 ```{r}
 library(tidyverse)
 library(tidymodels)
-library(GGally)
 library(rpart)
 library(ranger)
 
@@ -32,6 +31,7 @@ viral_videos <- viral_videos |>
          category = as.factor(category)) |>
   select(-views)
 
+set.seed(555)
 viral_split = initial_split(viral_videos,prop=0.7)
 viral_train = training(viral_split)
 viral_test = testing(viral_split)
@@ -52,15 +52,13 @@ viral_folds = vfold_cv(viral_train,5)
 #Creating "recipes" for each model; one with just numeric predictors and another with all predictors
 # Notice that standardizing the predictors is not necessary since we're fitting tree-based models.
 
-num_preds = duration_sec+title_length+tags_count+description_length+subscriber_count+likes+comments+shares
-
-numeric_recipe <- recipe(log_views~num_preds,data=viral_videos) |>
-  update_role(video_id,new_role="ID") |>
+numeric_recipe <- recipe(log_views ~ duration_sec + title_length + tags_count + description_length 
+                         + subscriber_count + likes + comments + shares, data = viral_videos) |>
   step_log(subscriber_count,likes,comments,shares) |>
   step_sqrt(duration_sec,description_length,tags_count)
 
-complete_recipe <- recipe(log_views~.,data=viral_videos) |>
-  update_role(video_id,new_role="ID") |>
+complete_recipe <- recipe(log_views ~ ., data = viral_videos) |>
+  update_role(video_id,new_role = "ID") |>
   step_log(subscriber_count,likes,comments,shares) |>
   step_sqrt(duration_sec,description_length,tags_count)
 
@@ -74,7 +72,7 @@ reg_tree <- decision_tree(tree_depth = tune(),
 
 random_forest <- rand_forest(mtry = tune(),
                              min_n = 10) |>
-  set_engine("ranger") |>
+  set_engine("ranger",importance = "permutation") |>
   set_mode("regression")
 ```
 
@@ -104,27 +102,27 @@ complete_random_forest <- workflow() |>
 
 tree_grid <- grid_regular(cost_complexity(),
                           tree_depth(),
-                          levels = c(10,10))
+                          levels = c(5,5))
 
 fitted_num_reg_tree <- numeric_reg_tree |>
   tune_grid(resamples = viral_folds,
             grid = tree_grid,
-            metrics = metric_set(rmse,rsq))
+            metrics = metric_set(rmse))
 
 fitted_complete_reg_tree <- complete_reg_tree |>
   tune_grid(resamples = viral_folds,
             grid = tree_grid,
-            metrics = metric_set(rmse,rsq))
+            metrics = metric_set(rmse))
 
 fitted_num_random_forest <- numeric_random_forest |>
   tune_grid(resamples = viral_folds,
             grid = 5,
-            metrics = metric_set(rmse,rsq))
+            metrics = metric_set(rmse))
 
 fitted_complete_random_forest <- complete_random_forest |>
   tune_grid(resamples = viral_folds,
             grid = 5,
-            metrics = metric_set(rmse,rsq))
+            metrics = metric_set(rmse))
 ```
 
 ```{r}
@@ -150,21 +148,56 @@ complete_random_forest_RMSEs <- fitted_complete_random_forest |>
   filter(.metric == "rmse") |>
   arrange(mean)
 
+rbind(num_reg_tree_RMSEs[1,],complete_reg_tree_RMSEs[1,])
+rbind(num_random_forest_RMSEs[1,],complete_random_forest_RMSEs[1,])
+
+#For both, we can see that using all predictors will produce a lower RMSE for both tree-based models. However, using a random forest produces a lower average RMSE
+
 # Alternatively, we could use select_best() to get our parameters associated with the lowest RMSE for each model.
 
-best_num_reg_tree_params <- select_best(fitted_num_reg_tree, metric = "rmse")
-
-best_complete_reg_tree_params <- select_best(fitted_complete_reg_tree, metric = "rmse")
-
-best_num_random_forest_params <- select_best(fitted_num_random_forest, metric = "rmse")
-
-best_complete_random_forest_params <- select_best(fitted_complete_random_forest, metric = "rmse")
+best_regtree_params <- select_best(fitted_complete_reg_tree, metric = "rmse")
+best_ranfor_params <- select_best(fitted_complete_random_forest, metric = "rmse")
 ```
 
 ```{r}
 # Create final workflows for regression tree and random forest based on either the numeric predictors or all the predictors, depending on which had the lower RMSE via finalize_workflow()
 
+best_regtree_workflow <- complete_reg_tree |>
+  finalize_workflow(best_regtree_params)
+
+fitted_best_regtree <- best_regtree_workflow |>
+  last_fit(viral_split,metrics = metric_set(rmse))
+
+best_ranfor_workflow <- complete_random_forest |>
+  finalize_workflow(best_ranfor_params)
+
+fitted_best_ranfor <- best_ranfor_workflow |>
+  last_fit(viral_split,metrics = metric_set(rmse))
+
 # Also fit on entire training set using corresponding parameters via last_fit()
 
+fitted_best_regtree |> collect_metrics()
+fitted_best_ranfor |> collect_metrics()
+
 # Lastly, do a fit on the "winning" model using the entire data set using fit() and tidy() the results
+
+best_model <- best_ranfor_workflow |>
+  fit(viral_videos)
+
+#Might delete the line below
+best_model
+
+#Plot for variable importance
+impvar_model <- extract_fit_engine(best_model)[["variable.importance"]]
+
+impvars <- tibble(term = names(impvar_model),
+                  value = impvar_model) |>
+  arrange(value) |>
+  mutate(term = factor(term, levels = term))
+
+ggplot(impvars,aes(term,value)) + 
+  geom_bar(stat="identity") + 
+  coord_flip()
 ```
+
+The top five important variables in this model are the log-transformed numeric predictors (likes, shares, comments, and subscriber count) and whether the video went viral.
