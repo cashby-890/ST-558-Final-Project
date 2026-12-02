@@ -54,13 +54,15 @@ viral_folds = vfold_cv(viral_train,5)
 
 numeric_recipe <- recipe(log_views ~ duration_sec + title_length + tags_count + description_length 
                          + subscriber_count + likes + comments + shares, data = viral_videos) |>
-  step_log(subscriber_count,likes,comments,shares) |>
-  step_sqrt(duration_sec,description_length,tags_count)
+  step_log(subscriber_count, likes, shares) |>
+  step_log(comments, offset = 1) |>
+  step_sqrt(duration_sec, description_length, tags_count)
 
 complete_recipe <- recipe(log_views ~ ., data = viral_videos) |>
-  update_role(video_id,new_role = "ID") |>
-  step_log(subscriber_count,likes,comments,shares) |>
-  step_sqrt(duration_sec,description_length,tags_count)
+  update_role(video_id, new_role = "ID") |>
+  step_log(subscriber_count, likes, shares) |>
+  step_log(comments, offset = 1) |>
+  step_sqrt(duration_sec, description_length, tags_count)
 
 # Making engines for each model.
 
@@ -200,4 +202,4 @@ ggplot(impvars,aes(term,value)) +
   coord_flip()
 ```
 
-The top five important variables in this model are the log-transformed numeric predictors (likes, shares, comments, and subscriber count) and whether the video went viral.
+The top four important variables in this model are the log-transformed numeric predictors (likes, shares, and comments) and whether the video went viral. The adjusted-log-transformed subscriber count comes in at a distant fifth place.
