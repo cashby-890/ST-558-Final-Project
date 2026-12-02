@@ -116,7 +116,7 @@ function(category = "News",
 function(){
   
   name <- "Cody Ashby"
-  github_page <- "TBD"
+  github_page <- "https://cashby-890.github.io/ST-558-Final-Project/"
   
   paste0(name, github_page)
   

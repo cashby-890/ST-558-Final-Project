@@ -16,3 +16,4 @@ editor: visual
 \[Dockerfile\] coming soon
 
 \[Docker image\] coming soon
+quarto render index.qmd --to html
