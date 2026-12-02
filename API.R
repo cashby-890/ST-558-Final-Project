@@ -58,49 +58,51 @@ best_model <- best_ranfor_workflow |>
 #* apiTitle Random Forest Predictions
 #* apiDescription Based on a synthetic data set of 12,000 hypothetical YouTube videos
 #* 
-#* @param category:factor Category of Video (one of fifteen) 
+#* Unless otherwise specified, the default value for all numeric variables will be the rounded average of the raw values. 
+#* Likewise, the most prevalent category will serve as the default for all categorical variables.
+#* @param category:character Category of Video (Beauty, Comedy, Cooking, DIY, Education, Finance, Fitness, Gaming, Music, News, Science, Sports, Tech, Travel, Vlog)
 #* @param duration:numeric Duration of Video (in seconds)
 #* @param title_length:numeric Length of Title (in characters)
-#* @param thumbnail:binary Is a thumbnail present?
-#* @param upload_time:factor Time of Day Video was Uploaded
-#* @param upload_day:factor Day of Week Video was Uploaded
+#* @param thumbnail:character Is a thumbnail present? (0 or 1)
+#* @param upload_time:character Time of Day Video was Uploaded (Overnight, Morning, Afternoon, Evening)
+#* @param upload_day:character Day of Week Video was Uploaded (Mon, Tue, Wed, Thu, Fri, Sat, Sun)
 #* @param tags_count:numeric Number of Tags
 #* @param description_length:numeric Length of Description (in characters)
 #* @param subscriber_count:numeric Number of Subscribers
 #* @param likes:numeric Number of Likes
 #* @param comments:numeric Number of Comments
 #* @param shares:numeric Number of Shares
-#* @param viral:binary Did the video go viral?
+#* @param viral:character Did the video go viral? (0 or 1)
 #* @get /pred
 #* @post /pred
 function(category = "News",
-         duration = round(mean(sqrt(viral_videos$duration_sec))),
-         title_length = round(mean(viral_videos$title_length)),
+         duration = 632,
+         title_length = 55,
          thumbnail = "0",
          upload_time = "Evening",
          upload_day = "Mon",
-         tags_count = round(mean(sqrt(viral_videos$tags_count))),
-         description_length = round(mean(sqrt(viral_videos$description_length))),
-         subscriber_count = round(mean(log(viral_videos$subscriber_count))),
-         likes = round(mean(log(viral_videos$likes))),
-         comments = round(mean(log(viral_videos$comments+1))),
-         shares = round(mean(log(viral_videos$shares))),
+         tags_count = 15,
+         description_length = 509,
+         subscriber_count = 1009487,
+         likes = 37506,
+         comments = 4740,
+         shares = 9503,
          viral = "0"){
   
   new_values <- data.frame(
-    category = as.factor(category),
+    category = as.character(category),
     duration = as.numeric(duration),
     title_length = as.numeric(title_length),
-    thumbnail = as.factor(thumbnail),
-    upload_time = as.factor(upload_time),
-    upload_day = as.factor(upload_day),
+    thumbnail = as.character(thumbnail),
+    upload_time = as.character(upload_time),
+    upload_day = as.character(upload_day),
     tags_count = as.numeric(tags_count),
     description_length = as.numeric(description_length),
     subscriber_count = as.numeric(subscriber_count),
     likes = as.numeric(likes),
     comments = as.numeric(comments),
     shares = as.numeric(shares),
-    viral = as.factor(viral)
+    viral = as.character(viral)
   )
   
   preds = predict(best_model,new_values)
@@ -109,10 +111,13 @@ function(category = "News",
   
 }
 
+#* 
 #* @get /info
 function(){
   
-  print("Cody Ashby")
-  # url for rendered github pages site
+  name <- "Cody Ashby"
+  github_page <- "TBD"
+  
+  paste0(name, github_page)
   
 }
