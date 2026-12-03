@@ -1,1 +1,18 @@
+---
+title: "ST 558 Final Project"
+author: "Cody Ashby"
+format: html
+editor: visual
+---
 
+[Modeling File (Quarto)](ST%20558%20Final%20Project%20Modeling%20File.qmd)
+
+\[Modeling File (Rendered)\] coming soon
+
+[API for Predictions (R script)](API.R)
+
+\[plumber API\] coming soon
+
+\[Dockerfile\] coming soon
+
+\[Docker image\] coming soon
