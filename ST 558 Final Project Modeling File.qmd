@@ -44,7 +44,7 @@ viral_test = testing(viral_split)
 viral_folds = vfold_cv(viral_train,5)
 ```
 
-Root mean squared error (RMSE) will be used as the metric to choose our best performing model. Two "recipes" are created below, one with strictly the numeric predictors and another with all predictors except `video_id`, which is simply used for identification purposes.
+Since our response is numeric, we'll use the tried-and-true root mean squared error (RMSE) as the metric to choose our best performing model. Two "recipes" are created below, one with strictly the numeric predictors and another with all predictors except `video_id`, which is simply used for identification purposes.
 
 ```{r}
 numeric_recipe <- recipe(log_views ~ duration_sec + title_length + tags_count + description_length 
@@ -62,7 +62,7 @@ complete_recipe <- recipe(log_views ~ ., data = viral_videos) |>
 
 ## Fitting a Regression Tree
 
-A regression tree is a model that makes predictions of a numerical response based on splitting the predictor space into regions. The prediction made in each region is typically the average of the observations in that region. The flexibility in tree-based models like this make results easy to interpret. In fact, scaling any of the predictors is not necessary since each split is based on the ranking of the values in each predictor instead of the magnitude of each value. Also, regression trees account for all types of relationships, including linear, non-linear, and interactions, and they can also select the most important variables. However, a small change in the data can cause the structure of the tree to change substantially and, unlike multiple linear regression models, cross-validation is required to obtain the best sized tree and to avoid the possibility of overfitting.
+A regression tree is a type of decision tree that makes predictions of a numerical response based on splitting the predictor space into regions. The prediction made in each region is typically the average of the observations in that region. The flexibility in tree-based models like this make results easy to interpret. In fact, scaling any of the predictors is not necessary since each split is based on the ranking of the values in each predictor instead of the magnitude of each value. Also, regression trees account for all types of relationships, including linear, non-linear, and interactions, and they can also select the most important variables. However, a small change in the data can cause the structure of the tree to change substantially and, unlike multiple linear regression models, cross-validation is required to obtain the best sized tree and to avoid the possibility of overfitting.
 
 We set up the engine, workflow and fitting procedure for the regression tree below.
 
@@ -121,7 +121,7 @@ Alternatively, we could use `select_best()` to get our parameters associated wit
 best_regtree_params <- select_best(fitted_complete_reg_tree, metric = "rmse")
 ```
 
-Now, we can finalize our workflow with these parameters and use the testing set to fit the tree. The RMSE based on this fitted tree is shown below.
+Now, we can finalize our workflow with these parameters and use the testing set to fit the tree. The RMSE based on this fitted tree after comparing on the test set is shown below.
 
 ```{r}
 best_regtree_workflow <- complete_reg_tree |>
@@ -135,9 +135,9 @@ fitted_best_regtree |> collect_metrics()
 
 ## Fitting a Random Forest
 
-A description for what a random forest is will go here.
+A random forest is an ensemble-based model that combines predictions from many decision trees by "bagging" and produces an average of those predictions as the final result. The concept of "bagging", or bootstrap aggregating, comes into play by taking a random sample of the data and using it to fit one of many decision trees while only considering a subset of the predictors at each step. With many of these decision trees, we can reduce the variability in our predictions, which leads to more accurate results. We can also see which of the predictors are driving forces in making these predictions.However, this comes at the cost of notably larger computational resources and lack of visual interpretation. 
 
-Just like with the regression tree above, we'll set up our engine, workflow, and fitting procedure for the random forests.
+Just like with the regression trees above, we'll set up our engine, workflow, and fitting procedure for the random forests.
 
 ```{r}
 random_forest <- rand_forest(mtry = tune(),
@@ -152,13 +152,6 @@ numeric_random_forest <- workflow() |>
 complete_random_forest <- workflow() |>
   add_recipe(complete_recipe) |>
   add_model(random_forest)
-```
-
-```{r}
-# Fitting two regression trees: one with just numeric predictors, and one with all predictors
-# Also defining grids for each where necessary
-
-
 
 fitted_num_random_forest <- numeric_random_forest |>
   tune_grid(resamples = viral_folds,
@@ -171,11 +164,9 @@ fitted_complete_random_forest <- complete_random_forest |>
             metrics = metric_set(rmse))
 ```
 
+Again, we'll collect the average RMSEs for each fitted random forest and find the smallest one.
+
 ```{r}
-#Collection of RMSEs for each model; the lowest RMSE for each type of tree-based model will go head-to-head using the entire training set and compared using the testing set to determine which one "wins". The overall winning model will then be fitted using the entire data set.
-
-
-
 num_random_forest_RMSEs <- fitted_num_random_forest |>
   collect_metrics() |>
   filter(.metric == "rmse") |>
@@ -186,42 +177,41 @@ complete_random_forest_RMSEs <- fitted_complete_random_forest |>
   filter(.metric == "rmse") |>
   arrange(mean)
 
-
 rbind(num_random_forest_RMSEs[1,],complete_random_forest_RMSEs[1,])
+```
 
-#For both, we can see that using all predictors will produce a lower RMSE for both tree-based models. However, using a random forest produces a lower average RMSE
+It's no surprise that using all predictors will lead to a lower RMSE here also. Note that both are slightly smaller than those from the fitted regression trees above.
 
-# 
-
-
+```{r}
 best_ranfor_params <- select_best(fitted_complete_random_forest, metric = "rmse")
 ```
 
+The workflow for fitting this random forest will now be finalized with the parameters we found above so we can apply the entire training set to the model.
+
 ```{r}
-# Create final workflows for regression tree and random forest based on either the numeric predictors or all the predictors, depending on which had the lower RMSE via finalize_workflow()
-
-
-
 best_ranfor_workflow <- complete_random_forest |>
   finalize_workflow(best_ranfor_params)
 
 fitted_best_ranfor <- best_ranfor_workflow |>
   last_fit(viral_split,metrics = metric_set(rmse))
 
-# Also fit on entire training set using corresponding parameters via last_fit()
-
-
 fitted_best_ranfor |> collect_metrics()
+```
 
-# Lastly, do a fit on the "winning" model using the entire data set using fit() and tidy() the results
+After comparisons on the test set, we see that the random forest with all predictors is the best model here.
 
+## Fitting Final Model
+
+We'll now apply the entire data set to the workflow associated with the best performing model.
+
+```{r}
 best_model <- best_ranfor_workflow |>
   fit(viral_videos)
 
-#Might delete the line below
+# Rough structure of the model's attributes
 best_model
 
-#Plot for variable importance
+# Plot for variable importance
 impvar_model <- extract_fit_engine(best_model)[["variable.importance"]]
 
 impvars <- tibble(term = names(impvar_model),
@@ -234,4 +224,4 @@ ggplot(impvars,aes(term,value)) +
   coord_flip()
 ```
 
-The top four important variables in this model are the log-transformed numeric predictors (likes, shares, and comments) and whether the video went viral. The adjusted-log-transformed subscriber count comes in at a distant fifth place.
+The main driving force behind predicting the number of views a video has is the log-transformed number of likes each video has, with the comments, shares, virality, and subscriber count as other influences.

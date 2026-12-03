@@ -2,6 +2,7 @@
 library(tidyverse)
 library(tidymodels)
 library(ranger)
+library(plumber)
 
 viral_videos = read.csv("C:/Users/cashb/OneDrive/Documents/ST-558-Final-Project/viral_videos.csv",header=TRUE)
 
@@ -54,16 +55,15 @@ fitted_best_ranfor |> collect_metrics()
 best_model <- best_ranfor_workflow |>
   fit(viral_videos)
 
-#* apiTitle Random Forest Predictions
-#* apiDescription Based on a synthetic data set of 12,000 hypothetical YouTube videos
-#* 
+#* Random Forest Predictions
+#* Based on a synthetic data set of 12,000 hypothetical YouTube videos
 #* Unless otherwise specified, the default value for all numeric variables will be the rounded average of the raw values. 
 #* Likewise, the most prevalent category will serve as the default for all categorical variables.
 #* @param category:character Category of Video (Beauty, Comedy, Cooking, DIY, Education, Finance, Fitness, Gaming, Music, News, Science, Sports, Tech, Travel, Vlog)
-#* @param duration:numeric Duration of Video (in seconds)
+#* @param duration_sec:numeric Duration of Video (in seconds)
 #* @param title_length:numeric Length of Title (in characters)
-#* @param thumbnail:character Is a thumbnail present? (0 or 1)
-#* @param upload_time:character Time of Day Video was Uploaded (Overnight, Morning, Afternoon, Evening)
+#* @param thumbnail_face:character Is a thumbnail present? (0 or 1)
+#* @param upload_hour:character Time of Day Video was Uploaded (Overnight, Morning, Afternoon, Evening)
 #* @param upload_day:character Day of Week Video was Uploaded (Mon, Tue, Wed, Thu, Fri, Sat, Sun)
 #* @param tags_count:numeric Number of Tags
 #* @param description_length:numeric Length of Description (in characters)
@@ -75,10 +75,10 @@ best_model <- best_ranfor_workflow |>
 #* @get /pred
 #* @post /pred
 function(category = "News",
-         duration = 632,
+         duration_sec = 632,
          title_length = 55,
-         thumbnail = "0",
-         upload_time = "Evening",
+         thumbnail_face = "0",
+         upload_hour = "Evening",
          upload_day = "Mon",
          tags_count = 15,
          description_length = 509,
@@ -90,17 +90,17 @@ function(category = "News",
   
   new_values <- data.frame(
     category = as.character(category),
-    duration = as.numeric(duration),
+    duration_sec = sqrt(as.numeric(duration_sec)),
     title_length = as.numeric(title_length),
-    thumbnail = as.character(thumbnail),
-    upload_time = as.character(upload_time),
+    thumbnail_face = as.character(thumbnail_face),
+    upload_hour = as.character(upload_hour),
     upload_day = as.character(upload_day),
-    tags_count = as.numeric(tags_count),
-    description_length = as.numeric(description_length),
-    subscriber_count = as.numeric(subscriber_count),
-    likes = as.numeric(likes),
-    comments = as.numeric(comments),
-    shares = as.numeric(shares),
+    tags_count = sqrt(as.numeric(tags_count)),
+    description_length = sqrt(as.numeric(description_length)),
+    subscriber_count = log(as.numeric(subscriber_count)+1),
+    likes = log(as.numeric(likes)),
+    comments = log(as.numeric(comments)),
+    shares = log(as.numeric(shares)),
     viral = as.character(viral)
   )
   
@@ -109,6 +109,11 @@ function(category = "News",
   return(list(new_values,preds))
   
 }
+
+#http://localhost:PORT/pred
+#http://localhost:PORT/pred?category=Music&duration_sec=300&title_length=46&thumbnail_face=1$upload_hour=Overnight&upload_day=Thu&tags_count=88&description_length=812&subscriber_count=468395&likes=58132&comments=3990&shares=11523&viral=0
+#http://localhost:PORT/pred?
+#http://localhost:PORT/pred?
 
 #* 
 #* @get /info
@@ -120,3 +125,4 @@ function(){
   paste0(name, github_page)
   
 }
+
