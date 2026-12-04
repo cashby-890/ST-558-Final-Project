@@ -5,15 +5,10 @@ format: html
 editor: visual
 ---
 
-[Modeling File (Quarto)](ST 558 Final Project Modeling File.qmd)
+[Modeling File (Quarto)](ST%20558%20Final%20Project%20Modeling%20File.qmd)
 
-\[Modeling File (Rendered)\](coming soon)
+[Modeling File (Rendered)](docs/ST%20558%20Final%20Project%20Modeling%20File.html)
 
-[API for Predictions (R script)](API.R)
+[API for Predictions (R script)](modeling_API.R)
 
-\[plumber API\] coming soon
-
-\[Dockerfile\] coming soon
-
-\[Docker image\] coming soon
-quarto render index.qmd --to html
+[Dockerfile](ST558_dockerfile)
